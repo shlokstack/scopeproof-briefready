@@ -1,5 +1,6 @@
 /** Everything the user copies is assembled here from the reviewed points. No AI involved. */
 import { CHECKLISTS } from "./checklist";
+import { VAGUE_TERMS } from "./language";
 import type { Point, ProjectType, Topic } from "./types";
 
 export const TBC = "To be confirmed";
@@ -28,7 +29,14 @@ export function questions(points: Point[], type: ProjectType): string[] {
   const open = points
     .filter((p) => p.status !== "confirmed" && p.question)
     .sort((a, b) => rank(a) - rank(b));
-  return [...new Set(open.map((p) => p.question!))];
+  // "modern", "simple" and "clean" are one question to the client, not three.
+  const combined = open.map((p) => {
+    const rule = p.reason === "A vague word, not a decision." && VAGUE_TERMS.find((t) => t.topic === p.topic);
+    if (!rule) return p.question!;
+    const words = open.filter((o) => o.topic === p.topic && o.reason === p.reason).map((o) => o.quote.toLowerCase());
+    return rule.question([...new Set(words)].join('", "'));
+  });
+  return [...new Set(combined)];
 }
 
 export function brief(points: Point[], type: ProjectType): string {
