@@ -41,14 +41,14 @@ Built by team **ScopeProof** for the CodeOfDuty Hackathon.
 
 ## How it works
 
-```mermaid
-flowchart LR
-  A[Client request] --> B[Rule engine]
-  B --> D[Labelled points]
-  A -. optional .-> C[Claude Haiku 5.5]
-  C --> E[Evidence Lock]
-  E --> D
-  D --> F[Brief, checklist, questions]
+```text
+Client request
+      |
+      v
+Rule engine  ------------------------>  Labelled points
+      :                                        ^      |
+      : (optional)                             |      v
+      +..> Claude Haiku 5.5 --> Evidence Lock -+    Brief, checklist, questions
 ```
 
 | File | Role |
