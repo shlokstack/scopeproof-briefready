@@ -30,6 +30,7 @@ Built by team **ScopeProof** for the CodeOfDuty Hackathon.
 
 - Extracts deliverables, features, exclusions, deadline, budget, size, platform and responsibilities
 - Flags vague words and hedged statements
+- Does not confirm clashing deadlines, budgets or features
 - Shows the original request beside the review, with highlighting
 - Lets you edit, answer or remove any point, and marks your changes
 - Builds the brief from confirmed points only, writing "To be confirmed" elsewhere
@@ -71,7 +72,7 @@ Rule engine  ------------------------>  Labelled points
 ```bash
 npm install
 npm run dev     # http://localhost:3000
-npm test        # 20 tests
+npm test        # 24 tests
 npm run build
 ```
 
@@ -97,7 +98,7 @@ The request and review are saved only in your browser. Text leaves the device on
 
 1. **Reply Round-Trip:** paste the client's reply and open points update.
 2. **Full Start-Readiness Gate:** separate must-answer questions from those that can wait.
-3. **Stronger Evidence Lock:** detect contradictions and report accuracy on 30 sample requests.
+3. **Stronger Evidence Lock:** detect subtler contradictions and report accuracy on 30 sample requests.
 
 ## Contribution and AI disclosure
 
