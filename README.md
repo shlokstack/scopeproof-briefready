@@ -1,65 +1,104 @@
-# BriefReady (team ScopeProof)
+# BriefReady
 
-Paste a client's vague project request. BriefReady separates what is **Confirmed**, **Unclear** and **Missing**, quotes the client's own words, and builds an editable brief, a deliverables checklist and the questions to send back.
+**Find out what the client didn't say before you start.**
 
-No sign-in is needed, and the app works without any API key.
+Paste a vague project request. BriefReady separates what is **confirmed**, **unclear** and **missing**, quotes the client's own words, and turns it into an editable brief, a deliverables checklist and the questions to send back.
 
-## Run it
+**[Open the live app](https://scopeproof-briefready.vercel.app)** · no sign-up, no API key
+
+Built by team **ScopeProof** for the CodeOfDuty Hackathon.
+
+## Try it in one minute
+
+1. Press **Bakery website**, **Gym app** or **Event poster**.
+2. Choose any point to see the words it came from, highlighted.
+3. Press **Add answer** on a missing point and watch the brief and open blockers change.
+4. Tap a heart to ask that question first.
+5. Copy the brief, or use **Export** to download it.
+
+## The problem
+
+"Build a modern website quickly" says nothing about pages, features, content or what "quickly" means. Guessing those details leaves the client and the builder expecting different results.
+
+| Label | Meaning | Example |
+|---|---|---|
+| **Confirmed** | Stated in the client's words | "website for our bakery" |
+| **Unclear** | Mentioned but not decided | "modern", "quickly", "around Rs 25,000" |
+| **Missing** | The request does not say | Who provides the text and photos? |
+
+## Features
+
+- Extracts deliverables, features, exclusions, deadline, budget, size, platform and responsibilities
+- Flags vague words and hedged statements
+- Shows the original request beside the review, with highlighting
+- Lets you edit, answer or remove any point, and marks your changes
+- Builds the brief from confirmed points only, writing "To be confirmed" elsewhere
+- Lists open blockers before work starts
+- Filters by label, searches points and puts pinned questions first
+- Copies or downloads the brief, checklist and questions
+- Hides emails and phone numbers on request
+- Works on phones and respects the reduced-motion setting
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Client request] --> B[Rule engine]
+  B --> D[Labelled points]
+  A -. optional .-> C[Claude Haiku 5.5]
+  C --> E[Evidence Lock]
+  E --> D
+  D --> F[Brief, checklist, questions]
+```
+
+| File | Role |
+|---|---|
+| `lib/analyze.ts` | Splits the request into clauses, applies the rules and finds gaps |
+| `lib/evidence.ts` | Checks every AI proposal against the request |
+| `lib/output.ts` | Assembles the brief, checklist and questions |
+| `lib/checklist.ts` | Decisions each project type needs |
+| `components/` | Review screen and interactions |
+| `app/api/analyze/route.ts` | Optional AI route |
+
+**Design decisions**
+
+- **Rules run first, in the browser.** No key or cost is needed, and results are repeatable.
+- **The AI can only propose.** A point is dropped if its quote is not in the request, and marked unclear if it adds a number or name, or sits in a hedged or negated clause.
+- **Code writes the brief**, not a model.
+
+## Run locally
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
-npm test           # checks the review engine and the quote verification
+npm run dev     # http://localhost:3000
+npm test        # 20 tests
 npm run build
 ```
 
-Optional: set `ANTHROPIC_API_KEY` (see `.env.example`) to offer an opt-in AI pass.
+The AI option is off unless `ANTHROPIC_API_KEY` is set (see `.env.example`). It is not enabled on the live app.
 
-## Completed features
+## Built with
 
-- Paste box with three examples and four project types (website, app, design, other)
-- Extraction of deliverables, features, exclusions, deadline, budget, size, platform and responsibilities
-- Confirmed, Unclear and Missing labels, with the client's words quoted for the first two
-- Flags on vague words ("modern", "ASAP") and hedges ("around", "maybe")
-- Original request beside the review, with highlighting from each point to its words
-- Edit, answer or remove any point; your changes are marked "Edited by you"
-- Editable draft brief that uses confirmed points only and writes "To be confirmed" elsewhere
-- Deliverables checklist and prioritised client questions, each with a copy button
-- First version of the Start-Readiness Gate (open blockers listed)
-- Hide emails and phone numbers, hold-to-clear, saved in the browser only
-- Filter by label, search points, pin a question to ask it first, export menu with text download
-- Motion that shows what changed, switched off for people who prefer reduced motion
+Next.js, React, TypeScript, Tailwind CSS, Zod, Vitest, the Anthropic TypeScript SDK (optional) and Vercel. No database, external datasets, templates or integrations.
 
-## Architecture
+## Privacy
 
-```
-request text
-  -> lib/analyze.ts    sentences and clauses, rules, per-project checklist
-  -> lib/evidence.ts   (only with AI) verifies every AI proposal against the text
-  -> lib/output.ts     brief, checklist, questions, readiness: plain code
-  -> components/Review.tsx   review, highlight, edit, copy
-app/api/analyze/route.ts     optional Claude Haiku 5.5 call; stores and logs nothing
-```
-
-Main decisions:
-
-- **Rules run first, in the browser.** The product works with no key, no cost and no data leaving the device, and gives the same answer every time.
-- **The AI can only propose.** A proposal is dropped if its quote is not in the request. It is marked Unclear if it adds a number or name, sits in a negated or hedged clause, or depends on a vague word. It can add points but cannot override a rule's flag.
-- **The brief is assembled by code**, so no model can write an assumption into it.
-- **Missing items come from fixed checklists** (`lib/checklist.ts`), not from a model.
-
-## Services and libraries
-
-Next.js, React, TypeScript, Tailwind CSS, Zod, Vitest, and (optional) the Anthropic TypeScript SDK with Claude Haiku 5.5. No database, datasets, templates or integrations. The word lists and checklists were written for this project.
+The request and review are saved only in your browser. Text leaves the device only if the AI option is available and you switch it on; the server does not store or log it.
 
 ## Known limits
 
 - English only.
-- Rules match common phrasings; unusual wording can be missed or mislabelled. Check the highlighted words.
+- Unusual wording can be missed or mislabelled, so check the highlighted words.
 - Finding a quote shows the words are there, not that they were understood.
-- The AI pass has not yet been run against the live API.
+- The AI option has not been run against the live API.
 - No structured user testing yet.
+
+## Next
+
+1. **Reply Round-Trip:** paste the client's reply and open points update.
+2. **Full Start-Readiness Gate:** separate must-answer questions from those that can wait.
+3. **Stronger Evidence Lock:** detect contradictions and report accuracy on 30 sample requests.
 
 ## Contribution and AI disclosure
 
-Solo entry by Shlok Shah, responsible for the product, its direction and this submission. An AI coding assistant (Claude Code) was used to write the code, tests and documentation during the Round 2 build window.
+Solo entry by Shlok Shah, responsible for the product, its direction and the submission. An AI coding assistant (Claude Code) was used to write the code, tests and documentation during the Round 2 build window.
