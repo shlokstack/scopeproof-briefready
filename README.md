@@ -26,7 +26,9 @@ Optional: set `ANTHROPIC_API_KEY` (see `.env.example`) to offer an opt-in AI pas
 - Editable draft brief that uses confirmed points only and writes "To be confirmed" elsewhere
 - Deliverables checklist and prioritised client questions, each with a copy button
 - First version of the Start-Readiness Gate (open blockers listed)
-- Hide emails and phone numbers, clear everything, saved in the browser only
+- Hide emails and phone numbers, hold-to-clear, saved in the browser only
+- Filter by label, search points, pin a question to ask it first, export menu with text download
+- Motion that shows what changed, switched off for people who prefer reduced motion
 
 ## Architecture
 
