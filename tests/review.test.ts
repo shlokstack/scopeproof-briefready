@@ -132,6 +132,12 @@ describe("outputs", () => {
     expect(at("quickly")).toBeLessThan(at("domain name"));
   });
 
+  it("asks about a pinned point first", () => {
+    const hosting = points.find((p) => p.topic === "hosting")!;
+    const pinned = points.map((p) => (p === hosting ? { ...p, pinned: true } : p));
+    expect(questions(pinned, "website")[0]).toBe(hosting.question);
+  });
+
   it("is not ready while a blocker is open", () => {
     expect(readiness(points, "website").ready).toBe(false);
   });

@@ -17,13 +17,13 @@ export function readiness(points: Point[], type: ProjectType) {
   return { total: slots.length, open, ready: open.length === 0 };
 }
 
-/** Unclear points first, then missing ones; blockers before the rest, in checklist order. */
+/** Pinned points, then unclear points, then missing ones; blockers before the rest, in checklist order. */
 export function questions(points: Point[], type: ProjectType): string[] {
   const order = CHECKLISTS[type].map((s) => s.topic);
   const rank = (p: Point) => {
     const i = order.indexOf(p.topic);
     const blocker = CHECKLISTS[type][i]?.blocker ? 0 : 100;
-    return blocker + (i === -1 ? 50 : i) + (p.status === "unclear" ? 0 : 0.5);
+    return (p.pinned ? -1000 : 0) + blocker + (i === -1 ? 50 : i) + (p.status === "unclear" ? 0 : 0.5);
   };
   const open = points
     .filter((p) => p.status !== "confirmed" && p.question)

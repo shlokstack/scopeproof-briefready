@@ -39,4 +39,6 @@ export type Point = {
   question?: string;
   source: "rules" | "ai" | "user";
   edited?: boolean;
+  /** Marked by the user as important: its question is asked first. */
+  pinned?: boolean;
 };
