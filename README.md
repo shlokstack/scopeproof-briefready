@@ -101,4 +101,9 @@ The request and review are saved only in your browser. Text leaves the device on
 
 ## Contribution and AI disclosure
 
-Solo entry by Shlok Shah, responsible for the product, its direction and the submission. An AI coding assistant (Claude Code) was used to write the code, tests and documentation during the Round 2 build window.
+
+Solo entry by Shlok Shah, who handled the product, development, code, testing and final submission. Claude Code was used as an AI assistant to provide support and guidance throughout the Round 2 build process.
+
+---
+
+Thank You :)
