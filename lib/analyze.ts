@@ -5,15 +5,15 @@ import type { Point, ProjectType, Span, Topic } from "./types";
 export const MAX_LENGTH = 5000;
 
 const DELIVERABLE =
-  /\b(?:web ?site|web ?page|landing page|web app(?:lication)?|mobile app(?:lication)?|android app|ios app|app|online (?:store|shop)|e-?commerce (?:site|store)|portfolio|dashboard|logo|brochure|poster|flyer|banner|blog|chat ?bot|business cards?|visiting cards?|presentation)\b(?:\s+for\s+(?:our|my|a|an|the)\s+(?:[\p{L}'-]+\s){0,2}?(?:business|company|shop|store|restaurant|bakery|cafe|clinic|school|college|gym|salon|hotel|studio|agency|startup|brand|ngo|event|team|club))?/giu;
+  /\b(?:web ?site|(?<=\b(?:a|an|new|our|my) )site|web ?page|landing page|web app(?:lication)?|mobile app(?:lication)?|android app|ios app|app|online (?:store|shop)|e-?commerce (?:site|store)|portfolio|dashboard|logo|brochure|poster|flyer|banner|blog|chat ?bot|business cards?|visiting cards?|presentation)\b(?:\s+for\s+(?:our|my|a|an|the)\s+(?:[\p{L}'-]+\s){0,2}?(?:business|company|shop|store|restaurant|bakery|cafe|clinic|school|college|gym|salon|hotel|studio|agency|startup|brand|ngo|event|team|club))?/giu;
 
 const FEATURES: [RegExp, string][] = [
   [/\bmenu\b/i, "Menu"],
   [/\bcontact(?: form| page| us)?\b/i, "Way to contact"],
   [/\b(?:photo |image )?gallery\b/i, "Photo gallery"],
   [/\b(?:online )?(?:booking|appointments?|reservations?)\b/i, "Booking"],
-  [/\b(?:online )?payments?\b|\bpayment gateway\b|\bpay online\b/i, "Online payment"],
-  [/\bonline order(?:ing|s)?\b|\border online\b|\btake orders\b/i, "Online ordering"],
+  [/\b(?:online )?payments?\b|\bpayment gateway\b|\bpay online\b|\bpay(?:ing)? (?:using|by|with|via|through)\b|\bupi\b/i, "Online payment"],
+  [/\bonline order(?:ing|s)?\b|\border online\b|\btake orders\b|\b(?:users|customers|people|visitors) can (?:buy|purchase|order)\b/i, "Online ordering"],
   [/\bshopping cart\b|\bcart\b|\bcheckout\b/i, "Cart and checkout"],
   [/\b(?:log ?in|sign ?in|sign ?up|registration|user accounts?)\b/i, "Sign up and login"],
   [/\bsearch\b/i, "Search"],
@@ -26,8 +26,10 @@ const FEATURES: [RegExp, string][] = [
   [/\b(?:live )?chat\b|\bchat ?bot\b/i, "Chat"],
   [/\bwhats ?app\b/i, "WhatsApp"],
   [/\bnotifications?\b|\breminders?\b/i, "Notifications"],
-  [/\bproduct (?:list(?:ing)?|catalog(?:ue)?|pages?)\b|\bcatalog(?:ue)?\b|\b(?:show|list|sell)\s+(?:our\s+|my\s+)?products\b/i, "Product list"],
+  [/\bproduct (?:list(?:ing)?|catalog(?:ue)?|pages?)\b|\bcatalog(?:ue)?\b|\bproducts\b/i, "Product list"],
   [/\bprice list\b|\bpricing\b/i, "Pricing"],
+  [/\bprofiles?\b/i, "Profiles"],
+  [/\btimings?\b|\bopening hours\b/i, "Timings"],
   [/\b(?:multiple languages|multi-?lingual|hindi|gujarati)\b/i, "Extra languages"],
   [/\bsocial media(?: links)?\b|\binstagram\b|\bfacebook\b/i, "Social media"],
   [/\banalytics\b|\breports?\b/i, "Reports or analytics"],
@@ -45,13 +47,13 @@ const RULES: Rule[] = [
       `\\b(?:(?:by|before|on|until|deadline(?: is)?:?)\\s+(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTHS})(?:\\s+\\d{4})?|(?:${MONTHS})\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{2,4})?|next (?:week|month|monday|tuesday|wednesday|thursday|friday)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|diwali|christmas|new year|the (?:end|start) of (?:the )?(?:week|month|year))|(?:in|within)\\s+(?:\\d+(?:\\s*(?:-|to)\\s*\\d+)?|a|one|two|three|four|six)\\s+(?:days?|weeks?|months?)|next (?:week|month)|(?:end|start) of (?:the )?(?:week|month|year))\\b`,
       "gi",
     ),
-    text: (m) => `Deadline: ${m}`,
+    text: (m) => `Deadline: ${m.replace(/^deadline(?: is)?:?\s*/i, "")}`,
   },
   {
     topic: "budget",
     pattern:
       /(?:(?:₹|\brs\.?|\binr|\$|\busd|€|£)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|lakhs?|thousand))?(?:\s*(?:-|to)\s*(?:₹|rs\.?|\$)?\s?\d[\d,]*(?:\s?(?:k|lakhs?|thousand))?)?|\b\d[\d,]*\s?(?:rupees|dollars|inr|usd|k budget|lakhs?)\b|\bbudget\s+(?:is\s+|of\s+)?(?:around\s+|about\s+)?\d[\d,]*k?\b)/gi,
-    text: (m) => `Budget: ${m}`,
+    text: (m) => `Budget: ${m.replace(/^budget\s+(?:is\s+|of\s+)?/i, "")}`,
   },
   {
     topic: "pages",
@@ -189,7 +191,27 @@ export function reviewRequest(source: string, type: ProjectType): Point[] {
     }
   }
 
+  flagClashes(found);
   return finish(found, type);
+}
+
+/** Two answers to the same thing are not an answer: neither stays Confirmed. */
+function flagClashes(found: Omit<Point, "id">[]) {
+  const doubtful = (points: Omit<Point, "id">[], reason: string, question: string) => {
+    for (const p of points) Object.assign(p, { status: "unclear", reason, question });
+  };
+  for (const [topic, what] of [["deadline", "deadlines"], ["budget", "budgets"]] as const) {
+    const all = found.filter((p) => p.topic === topic && p.span);
+    const values = [...new Set(all.map((p) => p.text.replace(/^\w+: (?:by |before |on )?/i, "").toLowerCase()))];
+    if (values.length > 1 && all.every((p) => p.status === "confirmed"))
+      doubtful(all, `The request gives different ${what}.`, `You mentioned ${values.join(" and ")}. Which one is right?`);
+  }
+  for (const no of found.filter((p) => p.topic === "exclusion")) {
+    const name = no.text.replace("Not wanted: ", "");
+    const yes = found.filter((p) => p.topic === "features" && p.text.toLowerCase() === name);
+    if (yes.length)
+      doubtful([no, ...yes], "The request both asks for this and rules it out.", `Should ${name} be included or not?`);
+  }
 }
 
 /** Orders points, adds what the checklist says is missing and gives everything an id. */

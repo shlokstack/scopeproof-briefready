@@ -68,6 +68,31 @@ describe("rule-based review", () => {
   });
 });
 
+describe("messy requests", () => {
+  it("does not confirm two different deadlines", () => {
+    const p = reviewRequest("We need it by 10 March. The deadline is 25 March.", "website");
+    expect(has(p, "confirmed", "deadline")).toHaveLength(0);
+    expect(questions(p, "website").join(" ")).toContain("Which one is right?");
+  });
+
+  it("does not confirm a feature that is also ruled out", () => {
+    const p = reviewRequest("Need online payment. No online payment for now.", "website");
+    expect(has(p, "confirmed", "features")).toHaveLength(0);
+    expect(has(p, "confirmed", "exclusion")).toHaveLength(0);
+  });
+
+  it("asks about several vague words once", () => {
+    const list = questions(reviewRequest("Make us a modern, simple and clean website.", "website"), "website");
+    expect(list.filter((q) => q.includes("examples whose style"))).toHaveLength(1);
+  });
+
+  it("reads everyday wording", () => {
+    const p = reviewRequest("Need a site for my shop. Customers can buy clothes and pay using UPI.", "website");
+    expect(has(p, "confirmed", "deliverable")).toHaveLength(1);
+    expect(has(p, "confirmed", "features").map((x) => x.text)).toEqual(["Online payment", "Online ordering"]);
+  });
+});
+
 describe("Evidence Lock", () => {
   it("throws away a quote that is not in the request", () => {
     expect(verify(bakery, proposal({ quote: "5 page website" }))).toBeNull();
