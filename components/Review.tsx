@@ -7,6 +7,7 @@ import { merge } from "@/lib/evidence";
 import { brief, checklist, clientMessage, hideContacts, readiness } from "@/lib/output";
 import { SAMPLES } from "@/lib/samples";
 import type { Point, ProjectType, Status } from "@/lib/types";
+import { HoldButton, LiquidHeart, Magnetic, Menu, Pills, SearchExpand, Skeleton, TiltCard, Toggle } from "./ui";
 
 const STORE = "briefready-v1";
 
@@ -34,11 +35,10 @@ const LABEL: Record<Status, { name: string; icon: string; badge: string; mark: s
   },
 };
 
-const button =
-  "rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100 disabled:opacity-50";
+const button = "btn";
 const primary =
-  "rounded-md bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50";
-const card = "rounded-xl border border-slate-200 bg-white p-4 shadow-sm";
+  "progress rounded-xl bg-indigo-700 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-700/25 transition-colors hover:bg-indigo-800 disabled:opacity-40 disabled:shadow-none";
+const card = "card";
 
 type Review = { source: string; type: ProjectType; points: Point[]; briefText: string | null };
 
@@ -50,6 +50,7 @@ export default function ReviewTool() {
   const [aiAvailable, setAiAvailable] = useState(false);
   const [useAi, setUseAi] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [loaded, setLoaded] = useState(false);
 
@@ -89,10 +90,17 @@ export default function ReviewTool() {
     const rules = reviewRequest(source, kind);
     setSelected(null);
     setNotice("");
-    setReview({ source, type: kind, points: rules, briefText: null });
-    if (!useAi || !aiAvailable) return;
-
     setBusy(true);
+    setPending(true);
+    // A short beat so the change from the old review to the new one can be seen.
+    await new Promise((done) => setTimeout(done, 450));
+    setReview({ source, type: kind, points: rules, briefText: null });
+    setPending(false);
+    if (!useAi || !aiAvailable) {
+      setBusy(false);
+      return;
+    }
+
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
@@ -123,7 +131,6 @@ export default function ReviewTool() {
   const remove = (id: string) => updatePoints((all) => all.filter((p) => p.id !== id));
 
   function clearAll() {
-    if (!window.confirm("Delete the request and the review from this browser?")) return;
     setText("");
     setReview(null);
     setNotice("");
@@ -134,15 +141,15 @@ export default function ReviewTool() {
   return (
     <div className="space-y-6">
       <section className={card} aria-labelledby="paste-heading">
-        <h2 id="paste-heading" className="text-lg font-semibold">
-          1. Paste the client&apos;s request
+        <h2 id="paste-heading" className="flex items-center gap-3 text-lg font-semibold">
+          <span className="step">1</span> Paste the client&apos;s request
         </h2>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-slate-600">Try an example:</span>
+          <span className="text-stone-500">Try an example:</span>
           {SAMPLES.map((s) => (
             <button
               key={s.name}
-              className={button}
+              className="chip"
               disabled={busy}
               onClick={() => {
                 setText(s.text);
@@ -159,24 +166,16 @@ export default function ReviewTool() {
         </label>
         <textarea
           id="request"
-          className="mt-3 min-h-32 w-full rounded-md border border-slate-300 p-3"
+          className="field mt-3 min-h-36 w-full p-4 text-base leading-relaxed"
           maxLength={MAX_LENGTH}
           placeholder="Hi, we need a modern website for our bakery quickly…"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <fieldset className="flex flex-wrap items-center gap-3 text-sm">
-            <legend className="sr-only">Type of project</legend>
-            {PROJECT_TYPES.map((t) => (
-              <label key={t.value} className="flex items-center gap-1">
-                <input type="radio" name="type" checked={type === t.value} onChange={() => setType(t.value)} />
-                {t.label}
-              </label>
-            ))}
-          </fieldset>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <Pills name="type" legend="Type of project" value={type} options={PROJECT_TYPES} onChange={setType} />
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-stone-500">
               {text.length}/{MAX_LENGTH}
             </span>
             {hideContacts(text) !== text && (
@@ -185,32 +184,47 @@ export default function ReviewTool() {
               </button>
             )}
             {(text || review) && (
-              <button className={button} onClick={clearAll}>
-                Clear
-              </button>
+              <HoldButton className="btn" onConfirm={clearAll}>
+                Hold to clear
+              </HoldButton>
             )}
-            <button className={primary} disabled={!text.trim() || busy} onClick={() => run(text, type)}>
-              {busy ? "Reviewing…" : "Review request"}
-            </button>
+            <Magnetic>
+              <button className={primary} aria-busy={busy} disabled={!text.trim() || busy} onClick={() => run(text, type)}>
+                {busy ? "Reviewing…" : "Review request"}
+              </button>
+            </Magnetic>
           </div>
         </div>
         {aiAvailable && (
-          <label className="mt-3 flex items-start gap-2 text-sm text-slate-700">
-            <input type="checkbox" className="mt-1" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} />
-            <span>
-              Also ask AI for points the rules may miss. This sends the request text to Anthropic. Every AI point is
-              checked against your text before it is shown.
-            </span>
-          </label>
+          <div className="mt-3">
+            <Toggle
+              on={useAi}
+              onChange={setUseAi}
+              label="Also ask AI for points the rules may miss. This sends the request text to Anthropic. Every AI point is checked against your text before it is shown."
+            />
+          </div>
         )}
       </section>
 
-      <p role="status" className="text-sm text-slate-700">
+      <p role="status" className="text-sm text-stone-700">
         {notice}
         {stale && " The request or project type has changed. Press “Review request” to update the review."}
       </p>
 
-      {review && (
+      {!review && !pending && (
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {(["confirmed", "unclear", "missing"] as Status[]).map((status) => (
+            <li key={status} className="card">
+              <span className={`rounded-full px-2.5 py-1 text-sm font-semibold ${LABEL[status].badge}`}>
+                {LABEL[status].icon} {LABEL[status].name}
+              </span>
+              <p className="mt-3 text-sm text-stone-600">{LABEL[status].hint}.</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {pending && <Skeleton />}
+      {review && !pending && (
         <Results
           review={review}
           selected={selected}
@@ -218,6 +232,7 @@ export default function ReviewTool() {
           onEdit={edit}
           onRemove={remove}
           onBrief={(briefText) => setReview({ ...review, briefText })}
+          onPin={(id) => updatePoints((all) => all.map((p) => (p.id === id ? { ...p, pinned: !p.pinned } : p)))}
         />
       )}
     </div>
@@ -231,6 +246,7 @@ function Results({
   onEdit,
   onRemove,
   onBrief,
+  onPin,
 }: {
   review: Review;
   selected: string | null;
@@ -238,6 +254,7 @@ function Results({
   onEdit: (id: string, patch: Partial<Point>) => void;
   onRemove: (id: string) => void;
   onBrief: (text: string | null) => void;
+  onPin: (id: string) => void;
 }) {
   const { source, type, points } = review;
   const ready = readiness(points, type);
@@ -245,45 +262,94 @@ function Results({
   const briefText = review.briefText ?? generated;
   const list = checklist(points);
   const message = clientMessage(points, type);
+  const [query, setQuery] = useState("");
+  const [only, setOnly] = useState<Status | null>(null);
+  const [marks, setMarks] = useState(true);
+  const everything = `${briefText}\n\nDELIVERABLES CHECKLIST\n${list}`;
+  const needle = query.trim().toLowerCase();
+  const matches = (p: Point) => [p.text, p.quote, p.question ?? ""].some((s) => s.toLowerCase().includes(needle));
+  const copy = (value: string) => () => void navigator.clipboard.writeText(value).catch(() => window.alert("Copy was blocked."));
+  function download() {
+    const url = URL.createObjectURL(new Blob([`${everything}\n\n${message}\n`], { type: "text/plain" }));
+    Object.assign(document.createElement("a"), { href: url, download: "brief.txt" }).click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
-    <>
-      <section className={`${card} ${ready.ready ? "border-emerald-400" : "border-amber-400"}`}>
-        <h2 className="text-lg font-semibold">
+    <div className="handoff space-y-6">
+      <section className={card}>
+        <h2 className="display text-2xl">
           {ready.ready ? "✓ Ready to start" : `Not ready to start: ${ready.open.length} of ${ready.total} blockers open`}
         </h2>
+        <div className="meter mt-3" role="img" aria-label={`${ready.total - ready.open.length} of ${ready.total} blockers settled`}>
+          <span
+            className={ready.ready ? "bg-emerald-500" : "bg-amber-400"}
+            style={{ width: `${Math.max(4, (100 * (ready.total - ready.open.length)) / ready.total)}%` }}
+          />
+        </div>
         {!ready.ready && (
-          <p className="mt-1 text-sm text-slate-700">
-            Settle these before you begin: {ready.open.map((s) => s.label).join(", ")}.
-          </p>
+          <>
+            <p className="mt-3 text-sm text-stone-500">Settle these before you begin</p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {ready.open.map((s) => (
+                <li key={s.topic} className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm text-amber-900">
+                  {s.label}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
+
+      <div className="grid grid-cols-3 gap-3">
+        {(["confirmed", "unclear", "missing"] as Status[]).map((status) => (
+          <TiltCard
+            key={status}
+            className={`rounded-2xl p-4 text-center ${LABEL[status].badge}`}
+            pressed={only === status}
+            onClick={() => setOnly(only === status ? null : status)}
+          >
+            <span className="display block text-3xl">{points.filter((p) => p.status === status).length}</span>
+            <span className="block whitespace-nowrap text-xs sm:text-sm">
+              {LABEL[status].icon} {LABEL[status].name}
+            </span>
+          </TiltCard>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-stone-600">
+          {only ? `Showing ${LABEL[only].name} only. Press the card again to show all.` : "Press a card to show only that group."}
+        </p>
+        <SearchExpand value={query} onChange={setQuery} />
+      </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[2fr_3fr]">
         <section className={`${card} lg:sticky lg:top-4`} aria-labelledby="original-heading">
           <h2 id="original-heading" className="text-lg font-semibold">
             Original request
           </h2>
-          <p className="text-xs text-slate-500">Choose a point to see the words it came from.</p>
-          <p className="mt-3 whitespace-pre-wrap leading-8">
-            <Highlighted source={source} points={points} selected={selected} onSelect={onSelect} />
+          <p className="mb-2 text-xs text-stone-500">Choose a point to see the words it came from.</p>
+          <Toggle on={marks} onChange={setMarks} label="Show highlights" />
+          <p className="mt-4 whitespace-pre-wrap font-serif text-lg leading-9">
+            <Highlighted source={source} points={marks ? points : []} selected={selected} onSelect={onSelect} />
           </p>
         </section>
 
         <section className="space-y-4" aria-label="Review">
-          {(["confirmed", "unclear", "missing"] as Status[]).map((status) => {
-            const group = points.filter((p) => p.status === status);
+          {(["confirmed", "unclear", "missing"] as Status[]).filter((status) => !only || only === status).map((status) => {
+            const group = points.filter((p) => p.status === status && matches(p));
             return (
               <div key={status} className={card}>
-                <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
-                  <span className={`rounded px-2 py-0.5 text-sm ${LABEL[status].badge}`}>
+                <h2 className="flex flex-wrap items-center gap-2">
+                  <span className={`rounded-full px-3 py-1 text-sm font-semibold ${LABEL[status].badge}`}>
                     {LABEL[status].icon} {LABEL[status].name}
                   </span>
-                  <span className="text-sm font-normal text-slate-600">
+                  <span className="text-sm text-stone-500">
                     {group.length} · {LABEL[status].hint}
                   </span>
                 </h2>
-                <ul className="mt-2 divide-y divide-slate-100">
+                <ul className="mt-2 divide-y divide-stone-100">
                   {group.map((p) => (
                     <Item
                       key={p.id}
@@ -292,9 +358,10 @@ function Results({
                       onSelect={onSelect}
                       onEdit={onEdit}
                       onRemove={onRemove}
+                      onPin={onPin}
                     />
                   ))}
-                  {!group.length && <li className="py-2 text-sm text-slate-500">Nothing here.</li>}
+                  {!group.length && <li className="py-2 text-sm text-stone-500">{needle ? "No match." : "Nothing here."}</li>}
                 </ul>
               </div>
             );
@@ -304,8 +371,8 @@ function Results({
 
       <section className={card} aria-labelledby="brief-heading">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="brief-heading" className="text-lg font-semibold">
-            2. Draft brief (you can type in it)
+          <h2 id="brief-heading" className="flex items-center gap-3 text-lg font-semibold">
+            <span className="step">2</span> Draft brief <span className="text-sm font-normal text-stone-500">type to edit</span>
           </h2>
           <div className="flex gap-2">
             {review.briefText != null && (
@@ -313,7 +380,15 @@ function Results({
                 Rebuild from points
               </button>
             )}
-            <Copy text={`${briefText}\n\nDELIVERABLES CHECKLIST\n${list}`} label="Copy brief and checklist" />
+            <Copy text={everything} label="Copy brief and checklist" />
+            <Menu
+              label="Export"
+              items={[
+                { label: "Copy brief only", run: copy(briefText) },
+                { label: "Copy everything", run: copy(`${everything}\n\n${message}`) },
+                { label: "Download as text", run: download },
+              ]}
+            />
           </div>
         </div>
         {review.briefText != null && review.briefText !== generated && (
@@ -326,7 +401,7 @@ function Results({
         </label>
         <textarea
           id="brief"
-          className="mt-2 min-h-96 w-full rounded-md border border-slate-300 p-3 font-mono text-sm"
+          className="field mt-4 min-h-[28rem] w-full p-5 text-sm leading-7"
           value={briefText}
           onChange={(e) => onBrief(e.target.value)}
         />
@@ -335,20 +410,20 @@ function Results({
       <div className="grid items-start gap-6 md:grid-cols-2">
         <section className={card}>
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold">3. Deliverables checklist</h2>
+            <h2 className="flex items-center gap-3 text-lg font-semibold"><span className="step">3</span> Deliverables</h2>
             <Copy text={list} label="Copy checklist" />
           </div>
-          <pre className="mt-2 whitespace-pre-wrap font-sans text-sm leading-7">{list}</pre>
+          <pre className="mt-4 whitespace-pre-wrap font-sans text-sm leading-7 text-stone-700">{list}</pre>
         </section>
         <section className={card}>
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold">4. Questions for the client</h2>
+            <h2 className="flex items-center gap-3 text-lg font-semibold"><span className="step">4</span> Ask the client</h2>
             <Copy text={message} label="Copy questions" />
           </div>
-          <pre className="mt-2 whitespace-pre-wrap font-sans text-sm leading-7">{message}</pre>
+          <pre className="mt-4 whitespace-pre-wrap font-sans text-sm leading-7 text-stone-700">{message}</pre>
         </section>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -400,12 +475,14 @@ function Item({
   onSelect,
   onEdit,
   onRemove,
+  onPin,
 }: {
   point: Point;
   selected: boolean;
   onSelect: (id: string | null) => void;
   onEdit: (id: string, patch: Partial<Point>) => void;
   onRemove: (id: string) => void;
+  onPin: (id: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -431,19 +508,28 @@ function Item({
   }
 
   return (
-    <li className={`py-2 ${selected ? "rounded-md bg-indigo-50 px-2" : ""}`}>
+    <li className={`-mx-2 rounded-xl px-2 py-3 transition-colors ${selected ? "bg-indigo-50" : "hover:bg-stone-50"}`}>
+      <div className="flex items-start gap-2">
       <button
-        className="block w-full text-left"
+        className="block min-w-0 flex-1 text-left"
         aria-pressed={selected}
         onClick={() => onSelect(selected ? null : p.id)}
       >
-        <span className="font-medium">{p.text}</span>
+        <span className="font-semibold text-stone-900">{p.text}</span>
         {p.edited && <span className="ml-2 rounded bg-indigo-100 px-1.5 text-xs text-indigo-900">Edited by you</span>}
-        {p.source === "ai" && <span className="ml-2 rounded bg-slate-200 px-1.5 text-xs">Found by AI</span>}
-        {p.quote && <span className="block text-sm text-slate-600">Client wrote: “{p.quote}”</span>}
+        {p.source === "ai" && <span className="ml-2 rounded bg-stone-200 px-1.5 text-xs">Found by AI</span>}
+        {p.quote && <span className="block text-sm text-stone-600">Client wrote: “{p.quote}”</span>}
         {p.reason && p.status === "unclear" && <span className="block text-sm text-amber-800">{p.reason}</span>}
-        {p.question && <span className="block text-sm text-slate-600">Ask: {p.question}</span>}
+        {p.question && <span className="block text-sm text-stone-600">Ask: {p.question}</span>}
       </button>
+      {p.question && (
+        <LiquidHeart
+          on={Boolean(p.pinned)}
+          onToggle={() => onPin(p.id)}
+          label={p.pinned ? "Stop asking this first" : "Ask this first"}
+        />
+      )}
+      </div>
       {editing ? (
         <form
           className="mt-2 flex flex-wrap gap-2"
@@ -455,14 +541,14 @@ function Item({
           <input
             autoFocus
             aria-label={p.status === "missing" ? `Answer for ${p.text}` : "Point text"}
-            className="min-w-48 flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm"
+            className="min-w-48 flex-1 rounded-md border border-stone-300 px-2 py-1 text-sm"
             placeholder="Type the client's answer"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
           />
           <select
             aria-label="Label"
-            className="rounded-md border border-slate-300 px-2 text-sm"
+            className="rounded-md border border-stone-300 px-2 text-sm"
             value={status}
             onChange={(e) => setStatus(e.target.value as Status)}
           >
@@ -477,13 +563,13 @@ function Item({
           </button>
         </form>
       ) : (
-        <div className="mt-1 flex gap-3 text-sm text-indigo-800">
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-sm font-medium text-indigo-700">
           <button className="hover:underline" onClick={open}>
             {p.status === "missing" ? "Add answer" : "Edit"}
           </button>
-          <button className="hover:underline" onClick={() => onRemove(p.id)}>
-            Remove
-          </button>
+          <HoldButton className="rounded px-1" onConfirm={() => onRemove(p.id)}>
+            Hold to remove
+          </HoldButton>
         </div>
       )}
     </li>
